@@ -18,6 +18,9 @@ export const ENDPOINTS = {
   SUSCRIPCIONES: {
     BY_USER: (id: string) => `/suscripciones/usuarios/${id}`,
   },
+  PAGOS: {
+    PLANES_PUBLICOS: '/pagos/planes/publicos',
+  },
   ESTABLECIMIENTOS: {
     BASE: '/establecimientos',
     BY_ID: (id: string) => `/establecimientos/${id}`,

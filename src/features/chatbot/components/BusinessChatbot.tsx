@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Bot, MessageCircle, Send, X } from "lucide-react";
+import { Bot, MessageCircle, Mic, MicOff, Send, X } from "lucide-react";
 import {
   assistantErrorMessage,
   assistantService,
@@ -11,15 +11,67 @@ const panelId = "smartpet-business-chatbot";
 const welcome =
   "Hola. Puedo orientarte sobre SmartPet, las adopciones y lo que puedes hacer desde la web o la app.";
 
+interface SpeechResult {
+  readonly isFinal: boolean;
+  readonly 0: { readonly transcript: string };
+}
+
+interface SpeechRecognitionEventLike extends Event {
+  readonly results: ArrayLike<SpeechResult>;
+}
+
+interface SpeechRecognitionErrorEventLike extends Event {
+  readonly error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+const speechRecognitionConstructor = () => {
+  const browserWindow = window as typeof window & {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition;
+};
+
+const speechErrorMessage = (error: string) => {
+  if (error === "not-allowed" || error === "service-not-allowed") {
+    return "Permite el acceso al micrófono para dictar tu consulta.";
+  }
+  if (error === "no-speech") {
+    return "No pude escuchar tu voz. Acércate al micrófono e inténtalo nuevamente.";
+  }
+  if (error === "audio-capture") {
+    return "No se encontró un micrófono disponible. Puedes escribir tu consulta.";
+  }
+  return "No se pudo usar el dictado. Puedes escribir tu consulta.";
+};
+
 export function BusinessChatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [sending, setSending] = useState(false);
+  const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const [speechAvailable] = useState(() => Boolean(speechRecognitionConstructor()));
   const toggleRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,15 +93,75 @@ export function BusinessChatbot() {
     log.scrollTop = log.scrollHeight;
   }, [messages, sending, error, isOpen]);
 
+  useEffect(
+    () => () => {
+      recognitionRef.current?.abort();
+    },
+    [],
+  );
+
   const closePanel = () => {
+    recognitionRef.current?.abort();
     setIsOpen(false);
     requestAnimationFrame(() => toggleRef.current?.focus());
+  };
+
+  const toggleDictation = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const Recognition = speechRecognitionConstructor();
+    if (!Recognition) {
+      setError("El dictado por voz no está disponible en este navegador. Puedes escribir tu consulta.");
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = "es-BO";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      setError("");
+      setListening(true);
+    };
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .filter((result) => result.isFinal)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (!transcript) return;
+      setDraft((current) =>
+        `${current}${current.trim() ? " " : ""}${transcript}`.slice(0, 1500),
+      );
+    };
+    recognition.onerror = (event) => {
+      if (event.error !== "aborted") setError(speechErrorMessage(event.error));
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      requestAnimationFrame(() => inputRef.current?.focus());
+    };
+    recognitionRef.current = recognition;
+
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setError("No se pudo iniciar el dictado. Puedes escribir tu consulta.");
+    }
   };
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const contenido = draft.trim();
     if (!contenido || sending) return;
+
+    recognitionRef.current?.abort();
 
     const history = [...messages, { rol: "USUARIO" as const, contenido }];
     setMessages(history);
@@ -131,6 +243,12 @@ export function BusinessChatbot() {
                 {error}
               </p>
             )}
+            {listening && (
+              <p role="status" className="mb-3 flex items-center gap-2 text-sm font-medium text-emerald-800">
+                <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+                Escuchando… Habla ahora.
+              </p>
+            )}
             <div className="flex items-center gap-2 rounded-2xl border border-emerald-950/10 bg-slate-50 p-2">
               <input
                 ref={inputRef}
@@ -143,6 +261,33 @@ export function BusinessChatbot() {
                 placeholder="Escribe tu consulta"
                 className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[#143d2e] outline-none placeholder:text-slate-500 disabled:cursor-wait"
               />
+              <button
+                type="button"
+                onClick={toggleDictation}
+                disabled={sending || !speechAvailable}
+                aria-label={
+                  speechAvailable
+                    ? listening
+                      ? "Detener dictado por voz"
+                      : "Dictar consulta por voz"
+                    : "Dictado por voz no disponible"
+                }
+                aria-pressed={listening}
+                title={
+                  speechAvailable
+                    ? listening
+                      ? "Detener dictado"
+                      : "Dictar por voz"
+                    : "Tu navegador no admite dictado por voz"
+                }
+                className={`grid size-10 shrink-0 place-items-center rounded-xl transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                  listening
+                    ? "bg-red-100 text-red-700 hover:bg-red-200"
+                    : "text-emerald-800 hover:bg-emerald-100"
+                }`}
+              >
+                {listening ? <MicOff size={19} aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
+              </button>
               <button
                 type="submit"
                 disabled={sending || draft.trim().length === 0}

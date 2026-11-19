@@ -5,3 +5,4 @@
 - [x] Integrarlo en el sitio empresarial sin mostrarlo en `/establecimientos`.
 - [x] Verificar apertura, cierre, estado deshabilitado y ausencia en la landing de establecimientos.
 - [x] Ejecutar lint y build.
+- [x] Añadir dictado por voz con permiso bajo demanda y alternativa escrita.

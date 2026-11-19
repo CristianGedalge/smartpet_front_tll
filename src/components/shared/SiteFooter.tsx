@@ -42,7 +42,15 @@ export function SiteFooter() {
                   className="hover:text-emerald-800 hover:underline"
                   href="/#como-funciona"
                 >
-                  Cómo funciona
+                  Qué ofrecemos
+                </a>
+              </li>
+              <li>
+                <a
+                  className="hover:text-emerald-800 hover:underline"
+                  href="/#planes"
+                >
+                  Planes y precios
                 </a>
               </li>
               <li>

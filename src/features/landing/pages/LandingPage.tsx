@@ -1,8 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Bot,
+  Building2,
   Camera,
   ChevronDown,
+  Check,
   Heart,
   HeartHandshake,
   MapPin,
@@ -10,7 +13,10 @@ import {
   PawPrint,
   Search,
   Smartphone,
+  Users,
 } from "lucide-react";
+import { publicPlansService } from "../../subscriptions/services/public-plans.service";
+import type { Plan } from "../../../types";
 
 const primaryLink =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-emerald-800";
@@ -31,6 +37,28 @@ const features = [
     icon: HeartHandshake,
     title: "Cuidar es un trabajo en equipo",
     text: "Ciudadanos y establecimientos conectados para acompañar a quienes más lo necesitan.",
+  },
+  {
+    icon: Bot,
+    title: "Orientación cuando la necesitas",
+    text: "El agente SmartPet responde dudas y te guía para aprovechar las funciones disponibles en la aplicación.",
+  },
+];
+const audiences = [
+  {
+    icon: Users,
+    title: "Ciudadanos y familias",
+    text: "Registra a tus mascotas, crea alertas, reporta avistamientos y encuentra apoyo en tu comunidad desde la aplicación móvil.",
+  },
+  {
+    icon: Building2,
+    title: "Veterinarias y refugios",
+    text: "Administra animales resguardados y publicaciones de adopción desde un portal diseñado para el trabajo de tu establecimiento.",
+  },
+  {
+    icon: HeartHandshake,
+    title: "Personas que quieren ayudar",
+    text: "Explora adopciones, comparte información útil y colabora para que más animales vuelvan a casa o encuentren una familia.",
   },
 ];
 const questions = [
@@ -54,15 +82,58 @@ const questions = [
     answer:
       "No. La búsqueda visual muestra posibles coincidencias entre las fotografías de los avistamientos. Revisa también la fecha, la ubicación y las características del animal, y conversa con quien publicó el reporte.",
   },
+  {
+    question: "¿Cuánto cuesta usar SmartPet?",
+    answer:
+      "Los ciudadanos comienzan con un plan Gratis. También pueden elegir planes con más búsquedas por foto y mensajes con el agente; sus precios y cupos vigentes se muestran en esta página.",
+  },
+  {
+    question: "¿Las veterinarias y los refugios pagan suscripción?",
+    answer:
+      "Actualmente, el portal para veterinarias y refugios no tiene costo de suscripción. Los planes publicados están dirigidos a las cuentas ciudadanas de la aplicación móvil.",
+  },
+  {
+    question: "¿El plan se renueva automáticamente?",
+    answer:
+      "No. Los planes superiores duran 30 días y no se renuevan automáticamente. Al finalizar, puedes elegir si deseas activarlos nuevamente.",
+  },
+  {
+    question: "¿El pago disponible actualmente es real?",
+    answer:
+      "Por ahora, el proceso de pago funciona en modo demostración académica y no realiza cobros reales. La aplicación lo indica antes de confirmar.",
+  },
 ];
 
+function formatLimit(limit: number | null, singular: string, plural: string) {
+  if (limit === null) return `${plural} sin límite`;
+  return `${limit} ${limit === 1 ? singular : plural} al mes`;
+}
+
 export default function LandingPage() {
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansUnavailable, setPlansUnavailable] = useState(false);
+
   useEffect(() => {
     if (!window.location.hash) return;
     const frame = requestAnimationFrame(() =>
       document.getElementById(window.location.hash.slice(1))?.scrollIntoView(),
     );
     return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    publicPlansService
+      .list(controller.signal)
+      .then((availablePlans) => setPlans(availablePlans))
+      .catch(() => {
+        if (!controller.signal.aborted) setPlansUnavailable(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPlansLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   return (
@@ -135,11 +206,11 @@ export default function LandingPage() {
         className="scroll-mt-28 border-y border-emerald-950/5"
       >
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10">
-          <p className={sectionLabel}>Pequeñas acciones, grandes cambios</p>
+          <p className={sectionLabel}>Qué ofrecemos</p>
           <h2 className="max-w-2xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             Una comunidad. Muchas formas de ayudar.
           </h2>
-          <div className="mt-10 grid gap-9 md:grid-cols-3">
+          <div className="mt-10 grid gap-9 md:grid-cols-2 lg:grid-cols-4">
             {features.map(({ icon: Icon, title, text }) => (
               <article
                 key={title}
@@ -154,6 +225,29 @@ export default function LandingPage() {
                 <p className="mt-3 text-base leading-relaxed text-[#5d7467]">
                   {text}
                 </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="para-quienes" className="scroll-mt-28 border-b border-emerald-950/5 bg-[#f6faf8]">
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10">
+          <p className={sectionLabel}>Pensado para toda la comunidad</p>
+          <h2 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+            SmartPet acompaña a quienes cuidan, ayudan y buscan un nuevo hogar.
+          </h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {audiences.map(({ icon: Icon, title, text }) => (
+              <article
+                key={title}
+                className="rounded-3xl border border-emerald-950/10 bg-white p-7 shadow-sm shadow-emerald-950/5"
+              >
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <Icon size={25} aria-hidden="true" />
+                </span>
+                <h3 className="mt-6 text-xl font-bold">{title}</h3>
+                <p className="mt-3 leading-relaxed text-[#5d7467]">{text}</p>
               </article>
             ))}
           </div>
@@ -276,6 +370,112 @@ export default function LandingPage() {
               Estas funciones se utilizan desde la app móvil.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section id="planes" className="scroll-mt-28 border-y border-emerald-950/5 bg-white">
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className={sectionLabel}>Planes para ciudadanos</p>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Comienza gratis y elige la capacidad que necesitas.
+            </h2>
+            <p className="mt-5 text-lg leading-relaxed text-[#5d7467]">
+              Todos los ciudadanos reciben acceso gratuito al registrarse. Los planes
+              superiores amplían las búsquedas por foto y los mensajes con el agente SmartPet.
+            </p>
+          </div>
+
+          {plansLoading && (
+            <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2" aria-label="Cargando planes">
+              {[0, 1].map((item) => (
+                <div key={item} className="h-96 animate-pulse rounded-3xl bg-emerald-50" />
+              ))}
+            </div>
+          )}
+
+          {!plansLoading && plans.length > 0 && (
+            <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
+              {plans.map((plan, index) => {
+                const free = Number(plan.precioReferencial) === 0;
+                return (
+                  <article
+                    key={plan.id}
+                    className={`relative rounded-3xl border p-8 ${
+                      free
+                        ? "border-emerald-950/10 bg-white"
+                        : "border-emerald-600 bg-[#f2fbf6] shadow-lg shadow-emerald-950/10"
+                    }`}
+                  >
+                    <p className="text-sm font-bold uppercase tracking-[.14em] text-emerald-700">
+                      {free ? "Plan inicial" : index === 1 ? "Más capacidad" : "Plan ampliado"}
+                    </p>
+                    <h3 className="mt-4 text-2xl font-bold">{plan.nombre}</h3>
+                    <div className="mt-4 flex items-end gap-2">
+                      <span className="text-4xl font-extrabold tracking-tight">
+                        {free
+                          ? "Gratis"
+                          : `Bs ${Number(plan.precioReferencial).toFixed(2)}`}
+                      </span>
+                      {!free && <span className="pb-1 text-[#5d7467]">por 30 días</span>}
+                    </div>
+                    {plan.descripcion && (
+                      <p className="mt-5 min-h-12 leading-relaxed text-[#5d7467]">
+                        {plan.descripcion}
+                      </p>
+                    )}
+                    <ul className="mt-7 space-y-4">
+                      {[
+                        formatLimit(plan.busquedasFotoMes, "búsqueda por foto", "búsquedas por foto"),
+                        formatLimit(plan.mensajesAgenteMes, "mensaje con el agente", "mensajes con el agente"),
+                        "Mascotas, alertas, avistamientos y adopciones",
+                      ].map((benefit) => (
+                        <li key={benefit} className="flex gap-3">
+                          <Check size={20} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                          <span>{benefit}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-8 flex items-center gap-2 rounded-xl bg-white/80 px-4 py-3 text-sm font-semibold text-emerald-900">
+                      <Smartphone size={18} aria-hidden="true" />
+                      Se administra desde la aplicación móvil
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {!plansLoading && (plansUnavailable || plans.length === 0) && (
+            <div className="mx-auto mt-12 max-w-2xl rounded-3xl border border-emerald-950/10 bg-emerald-50 p-8 text-center">
+              <Bot size={30} className="mx-auto text-emerald-700" aria-hidden="true" />
+              <h3 className="mt-4 text-xl font-bold">Planes disponibles en la aplicación móvil</h3>
+              <p className="mt-3 text-[#5d7467]">
+                Allí podrás consultar las opciones vigentes y elegir la que mejor se adapte a ti.
+              </p>
+            </div>
+          )}
+
+          <div className="mx-auto mt-8 flex max-w-4xl flex-col gap-4 rounded-3xl bg-[#123d2d] p-7 text-white sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="flex items-center gap-2 text-lg font-bold">
+                <Building2 size={21} aria-hidden="true" />
+                Veterinarias y refugios
+              </p>
+              <p className="mt-2 text-emerald-100/85">
+                El portal para encargados actualmente no tiene costo de suscripción.
+              </p>
+            </div>
+            <Link
+              to="/establecimientos"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-white px-5 py-2.5 font-bold text-[#123d2d] hover:bg-emerald-50"
+            >
+              Conocer el portal
+            </Link>
+          </div>
+          <p className="mx-auto mt-5 max-w-3xl text-center text-sm text-[#5d7467]">
+            El pago de planes funciona actualmente en modo demostración académica y no procesa dinero real.
+          </p>
         </div>
       </section>
 

@@ -49,11 +49,16 @@ export function SiteHeader() {
         <nav
           id="public-navigation"
           aria-label="Navegación principal"
-          className={`${open ? "flex" : "hidden"} w-full flex-col gap-2 pb-5 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:pb-0`}
+          className={`${open ? "flex" : "hidden"} w-full flex-col gap-2 pb-5 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-4 lg:pb-0`}
         >
           {(establishment
             ? [{ to: "/establecimientos#funciones", label: "Funciones" }, { to: "/establecimientos#comenzar", label: "Cómo empezar" }]
-            : [{ to: "/#como-funciona", label: "Servicios" }, { to: "/sobre-nosotros", label: "Sobre nosotros" }, { to: "/#contacto", label: "Contacto" }]
+            : [
+                { to: "/#como-funciona", label: "Qué ofrecemos" },
+                { to: "/#planes", label: "Planes" },
+                { to: "/#preguntas", label: "Preguntas" },
+                { to: "/sobre-nosotros", label: "Sobre nosotros" },
+              ]
           ).map(({ to, label }) => to.includes("#") ? <a key={to} href={to} onClick={close} className="rounded-lg py-3 text-base text-slate-600 hover:text-emerald-700">{label}</a> : <Link key={to} to={to} onClick={close} className="rounded-lg py-3 text-base text-slate-600 hover:text-emerald-700">{label}</Link>)}
           <Link
             to={establishment ? portal : "/establecimientos"}
